@@ -6,6 +6,7 @@ import contextlib
 import fcntl
 import logging
 import math
+import threading
 
 from fastapi import (
     FastAPI,
@@ -156,6 +157,15 @@ def create_app(config: Config | None = None, *, tighten_permissions: bool = True
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         with _single_web_process_lock(cfg):
+            def _resume_parses() -> None:
+                from chavanni.core.extensions.review import resume_pending_parses
+
+                try:
+                    resume_pending_parses(cfg)
+                except Exception:  # noqa: BLE001 - startup must not fail on a resume pass
+                    log.warning("Could not resume pending extension parses", exc_info=True)
+
+            threading.Thread(target=_resume_parses, name="ext-parse-resume", daemon=True).start()
             async with mcp_server.session_manager.run():
                 yield
             data_mode.close()
