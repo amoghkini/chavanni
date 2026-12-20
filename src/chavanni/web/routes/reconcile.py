@@ -10,6 +10,7 @@ from fastapi import (
     Request,
 )
 
+from chavanni.core.extensions.review import pending_review_index
 from chavanni.core.ledger.engine import (
     compute_reconcile,
 )
@@ -56,6 +57,7 @@ def get_reconcile(
     pan = _scope_pan(conn, pan_id)
     ledger = ledger_cache.get()
     rows = compute_reconcile(ledger, pan=pan or None, bucket=bucket)
+    pending_by_inst, pending_by_acc = pending_review_index(conn)
     return [
         ReconcileRowDto(
             quality=_quality_dto(
@@ -90,6 +92,8 @@ def get_reconcile(
                 for pt in r.breakdown
             ],
             note=r.note,
+            review_id=pending_by_inst.get(r.instrument_id)
+            or pending_by_acc.get(r.account_id),
         )
         for r in rows
     ]

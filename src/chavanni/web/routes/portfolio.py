@@ -713,7 +713,17 @@ def get_holding_detail(
         ledger, rep, pan=pan or None
     )
 
+    from chavanni.core.extensions.review import pending_review_index
+
+    pending_by_inst, pending_by_acc = pending_review_index(conn)
+    review_id = pending_by_inst.get(instrument_id)
+    if review_id is None:
+        for lot in rep.open_lots:
+            if lot.instrument_id == instrument_id and lot.account_id in pending_by_acc:
+                review_id = pending_by_acc[lot.account_id]
+                break
     return HoldingDetailResponse(
+        review_id=review_id,
         holding=_holding_dto(
             ledger,
             h,
